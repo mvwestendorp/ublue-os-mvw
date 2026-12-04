@@ -176,14 +176,14 @@ jobs:
           wc -l rpm-list.txt
         shell: bash
       - name: Generate SBOM
-        uses: aquasecurity/trivy-action@57a97c7e7821ea9ef6dd6e69cba8f1 # v0.30.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.30.0
         with:
           image-ref: '${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}'
           format: 'cyclonedx'
           output: 'sbom.cdx.json'
           scan-type: 'image'
       - name: Upload build provenance artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886d4e5fb982 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: build-metadata-${{ github.sha }}
           retention-days: 90
