@@ -2,6 +2,25 @@
 
 set -ouex pipefail
 
+#### Verified download helpers
+# Download a file, verify its SHA256 checksum, then install it to a target path.
+# Usage: fetch_verified <url> <sha256> <dest>
+fetch_verified() {
+    local url="$1" sha256="$2" dest="$3"
+    test -n "$url" && test -n "$sha256" && test -n "$dest" || {
+        echo "ERROR: fetch_verified called without url, sha256, or dest"; exit 1;
+    }
+    curl -fsSL "$url" -o "${dest}.tmp"
+    echo "$sha256  ${dest}.tmp" | sha256sum --check - || {
+        echo "ERROR: checksum mismatch for $url"; exit 1;
+    }
+    mv "${dest}.tmp" "$dest"
+}
+
+# Single source of truth for pinned versions and their SHA256 checksums.
+# Bump these deliberately: to update, download the new version locally,
+# run `sha256sum <file>`, and update BOTH the version and the hash here.
+
 ### Install packages
 
 # Packages can be installed from any enabled yum repo on the image.
@@ -19,7 +38,15 @@ rpm --import https://packages.microsoft.com/keys/microsoft.asc
 echo -e "[code]\nname=Visual Studio Code\nbaseurl=https://packages.microsoft.com/yumrepos/vscode\nenabled=1\nautorefresh=1\ntype=rpm-md\ngpgcheck=1\ngpgkey=https://packages.microsoft.com/keys/microsoft.asc" | tee /etc/yum.repos.d/vscode.repo
 dnf5 install -y code
 
-curl -fsSL "https://dl.k8s.io/release/$(curl -sL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" -o /usr/bin/kubectl
+#### kubectl
+KUBECTL_VERSION="v1.37.3"
+KUBECTL_SHA256="9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
+
+fetch_verified \
+    "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" \
+    "$KUBECTL_SHA256" \
+    /usr/bin/kubectl
+
 chmod +x /usr/bin/kubectl
 
 # Configure VS Code for podman and set default preferences
