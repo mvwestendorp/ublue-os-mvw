@@ -126,3 +126,27 @@ cp /ctx/distrobox.ini /etc/skel/.config/distrobox/distrobox.ini
 # Clean up package cache to reduce image size and attack surface
 dnf5 clean all
 rm -rf /var/cache/dnf5/* /run/dnf /run/selinux-policy /var/lib/dnf/repos /var/lib/dnf/system-repo.lock
+
+#### Lumo Desktop (Proton)
+# Version and SHA512 are resolved at build time from Proton's official version feed,
+# so each image build picks up the current stable release and verifies its checksum.
+# Feed: https://proton.me/download/lumo/desktop/linux/v1/version.json
+
+LUMO_FEED="https://proton.me/download/lumo/desktop/linux/v1/version.json"
+
+LUMO_RPM_URL="$(curl -fsSL "$LUMO_FEED" \
+  | jq -r '.Releases[] | select(.CategoryName=="Stable") | .File[] | select(.Identifier==".rpm (Fedora/RHEL)") | .Url' \
+  | head -n 1)"
+
+LUMO_SHA512="$(curl -fsSL "$LUMO_FEED" \
+  | jq -r '.Releases[] | select(.CategoryName=="Stable") | .File[] | select(.Identifier==".rpm (Fedora/RHEL)") | .Sha512CheckSum' \
+  | head -n 1)"
+
+test -n "$LUMO_RPM_URL" && test -n "$LUMO_SHA512" || {
+    echo "ERROR: could not resolve Lumo Desktop RPM from Proton version feed"; exit 1;
+}
+
+curl -fsSL "$LUMO_RPM_URL" -o /tmp/lumo.rpm
+echo "$LUMO_SHA512  /tmp/lumo.rpm" | sha512sum --check -
+dnf5 install -y /tmp/lumo.rpm
+rm -f /tmp/lumo.rpm
