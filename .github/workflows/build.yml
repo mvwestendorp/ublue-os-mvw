@@ -165,7 +165,32 @@ jobs:
           tags: ${{ steps.metadata.outputs.tags }}
           username: ${{ env.REGISTRY_USER }}
           password: ${{ env.REGISTRY_PASSWORD }}
-
+      - name: Export package list
+        run: |
+          IMAGE="${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}"
+          # rpm -qa runs INSIDE the freshly built image, so this reflects
+          # exactly what users will boot — including layered RPMs like Lumo.
+          podman run --rm --entrypoint /bin/bash \
+            "$IMAGE" -c 'rpm -qa --qf "%{NAME}-%{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n" | sort' \
+            > rpm-list.txt
+          wc -l rpm-list.txt
+        shell: bash
+      - name: Generate SBOM
+        uses: aquasecurity/trivy-action@57a97c7e7821ea9ef6dd6e69cba8f1 # v0.30.0
+        with:
+          image-ref: '${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}'
+          format: 'cyclonedx'
+          output: 'sbom.cdx.json'
+          scan-type: 'image'
+      - name: Upload build provenance artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886d4e5fb982 # v4.6.2
+        with:
+          name: build-metadata-${{ github.sha }}
+          retention-days: 90
+          if-no-files-found: error
+          path: |
+            rpm-list.txt
+            sbom.cdx.json
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.30.0
         if: steps.build_image.outcome == 'success'
